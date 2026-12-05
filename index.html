@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Okta Sepatu Second — Katalog, Invoice & Cek Resi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #090d16;
+      color: #f8fafc;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-14">
+
+  <!-- Banner Status Sinkronisasi -->
+  <div id="syncBanner" class="bg-emerald-500/15 border-b border-emerald-500/30 px-4 py-2 text-center">
+    <p id="syncBannerText" class="text-[11px] font-semibold text-emerald-300">
+      🌐 OKTA SEPATU SECOND • Menghubungkan ke Server Toko...
+    </p>
+  </div>
+
+  <!-- Header Situs Web -->
+  <header class="sticky top-0 z-30 bg-slate-950/95 backdrop-blur border-b border-slate-800 px-4 py-3">
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center text-slate-950 font-black text-base shadow-lg">
+          OS
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-extrabold text-white tracking-tight">OKTA SEPATU SECOND</h1>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              Official Store
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400">Sepatu Second Terkurasi • Terbit Invoice • Lacak Resi</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="manualRefreshStore()" class="px-3 py-2 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold transition">
+          ↻ Segarkan
+        </button>
+        <a id="headerWaLink" href="https://wa.me/6281234567890" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-extrabold shadow transition">
+          💬 Chat WA Admin (<span id="headerWaDisp">0812-3456-7890</span>)
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 pt-5 space-y-6">
+
+    <!-- Panel Pencarian, Filter Size & Tombol Cek Invoice/Resi -->
+    <section class="rounded-3xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <input id="searchShoeInput" oninput="renderCatalog()" type="text" placeholder="Cari merk / model sepatu (misal: Nike, Adidas, Samba, Converse)..." class="flex-1 bg-slate-950 border border-slate-800 rounded-2xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+        <select id="sizeFilterSelect" onchange="renderCatalog()" class="bg-slate-950 border border-slate-800 rounded-2xl px-3.5 py-2.5 text-xs font-bold text-slate-200 focus:outline-none focus:border-emerald-400">
+          <option value="ALL">Semua Size</option>
+          <option value="37">Size 37</option>
+          <option value="38">Size 38</option>
+          <option value="39">Size 39</option>
+          <option value="40">Size 40</option>
+          <option value="41">Size 41</option>
+          <option value="42">Size 42</option>
+          <option value="43">Size 43</option>
+          <option value="44">Size 44</option>
+        </select>
+        <button onclick="openInvoiceModal()" class="px-4 py-2.5 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 text-xs font-extrabold whitespace-nowrap transition">
+          🧾 Cek Invoice & Resi
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-400">
+        <span>1. Pilih sepatu → 2. Terbit <strong class="text-white">Invoice</strong> → 3. Konfirmasi WA & pantau <strong class="text-sky-400">Nomor Resi</strong></span>
+        <span id="catalogCountText" class="font-bold text-emerald-400">0 Produk Ready Stok</span>
+      </div>
+    </section>
+
+    <!-- Grid Katalog Produk Sepatu Second -->
+    <section id="catalogGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></section>
+
+    <!-- Daftar Invoice & Lacak Resi Pembeli -->
+    <section class="rounded-3xl bg-slate-900/80 border border-slate-800 p-4 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-extrabold text-white">📄 Status Pesanan, Invoice & Nomor Resi</h2>
+          <p class="text-[11px] text-slate-400">Ketik nomor invoice (misal: INV-...) atau nama Anda untuk mengecek status ACC & resi.</p>
+        </div>
+        <input id="searchInvoiceInput" oninput="renderBuyerOrders()" type="text" placeholder="Cari kode INV atau nama..." class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 w-full sm:w-60 focus:outline-none focus:border-sky-400" />
+      </div>
+      <div id="buyerOrdersList" class="space-y-2.5"></div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL FORM PEMESANAN PEMBELI ==================== -->
+  <div id="checkoutModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-sm font-extrabold text-white">🛒 Form Pembelian & Terbit Invoice</h3>
+        <button onclick="closeCheckoutModal()" class="text-slate-400 hover:text-white text-sm font-bold px-2">✕</button>
+      </div>
+
+      <div id="checkoutProductBox" class="rounded-2xl bg-slate-950 border border-slate-800 p-3 flex items-center justify-between gap-3"></div>
+
+      <form onsubmit="submitOrder(event)" class="space-y-3">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-300 mb-1">Nama Lengkap Pembeli</label>
+          <input id="buyerNameInput" required type="text" placeholder="Contoh: Raka Pratama" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-300 mb-1">No. WhatsApp / HP Aktif</label>
+          <input id="buyerPhoneInput" required type="tel" placeholder="Contoh: 081234567890" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-300 mb-1">Ekspedisi Pilihan</label>
+          <select id="buyerCourierPref" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-emerald-400">
+            <option value="J&T Express">J&T Express</option>
+            <option value="SPX Express">SPX Express</option>
+            <option value="JNE">JNE</option>
+            <option value="SiCepat">SiCepat</option>
+            <option value="COD / Ambil di Tempat">COD / Ambil di Tempat</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-300 mb-1">Alamat Lengkap Pengiriman</label>
+          <textarea id="buyerAddressInput" required rows="2" placeholder="Jl. Raya Dramaga No. 12, Kec. Dramaga, Kab. Bogor..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"></textarea>
+        </div>
+        <p id="checkoutErrorMsg" class="text-[11px] font-bold text-rose-400 hidden"></p>
+        <button id="submitOrderBtn" type="submit" class="w-full py-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-xs shadow-lg transition">
+          Buat Pesanan & Cetak Invoice →
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL DETAIL INVOICE & RESI ==================== -->
+  <div id="invoiceModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white text-slate-900 rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between border-b border-slate-200 pb-3">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">INVOICE PEMBELIAN</span>
+          <h3 id="invCodeTitle" class="text-base font-black text-slate-900 mt-1">INV-...</h3>
+          <p class="text-[11px] text-slate-500">Okta Sepatu Second • Bukti Pesanan Resmi</p>
+        </div>
+        <button onclick="closeInvoiceModal()" class="text-slate-400 hover:text-slate-900 text-sm font-bold px-2">✕</button>
+      </div>
+
+      <div id="invBodyContent" class="space-y-3 text-xs"></div>
+
+      <div class="flex gap-2 pt-2 flex-wrap">
+        <button onclick="copyInvoiceText()" class="flex-1 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold hover:bg-slate-800 transition">
+          📋 Salin Invoice
+        </button>
+        <a id="sendInvoiceWaBtn" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 text-white text-xs font-extrabold hover:bg-emerald-500 text-center transition">
+          💬 Konfirmasi WA Admin
+        </a>
+        <button onclick="closeInvoiceModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">
+          Tutup
+        </button>
+      </div>
+      <p id="copyFeedback" class="text-[11px] font-bold text-emerald-700 text-center hidden">Ringkasan invoice berhasil disalin!</p>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const FIREBASE_MANUAL_CONFIG = {
+      apiKey: "AIzaSyAho0VQN5DMyKGd-eTyiHHAJcY7O-Tj7rI",
+      authDomain: "okta-sepatu-second.firebaseapp.com",
+      projectId: "okta-sepatu-second",
+      storageBucket: "okta-sepatu-second.firebasestorage.app",
+      messagingSenderId: "198678871861",
+      appId: "1:198678871861:web:abe4f4cba4d181d61fd67c",
+      measurementId: "G-9GBP95CT48"
+    };
+
+    const LOCAL_STORE_KEY = 'okta_sepatu_second_shared_db_v1';
+
+    const DEFAULT_PRODUCTS = [
+      { id: 'sh-1', name: 'Nike Air Force 1 Low White', size: 42, price: 245000, stock: 2, condition: '93% mulus, insole ori, minus lecet tipis di heel', badge: 'GRADE A', image: '' },
+      { id: 'sh-2', name: 'Adidas Samba OG Core Black', size: 41, price: 275000, stock: 1, condition: '95% bersih, suede aman, siap pakai', badge: 'BEST PICK', image: '' },
+      { id: 'sh-3', name: 'Converse Chuck 70 High Parchment', size: 40, price: 185000, stock: 3, condition: '90% cakep, kanvas utuh, midsole bersih', badge: 'THRIFT', image: '' },
+      { id: 'sh-4', name: 'New Balance 530 Silver Navy', size: 43, price: 260000, stock: 1, condition: '94% empuk & nyaman, mesh aman tanpa sobek', badge: 'RUNNER', image: '' }
+    ];
+
+    let storeState = {
+      adminWaNumber: '081234567890',
+      products: structuredClone(DEFAULT_PRODUCTS),
+      orders: []
+    };
+
+    let db = null;
+    let currentUser = null;
+    let appId = typeof __app_id !== 'undefined' ? __app_id : 'okta-sepatu-second';
+    let selectedProductForCheckout = null;
+    let activeInvoiceForCopy = '';
+
+    function normalizeWaPhone(raw) {
+      let digits = String(raw || '').replace(/\D/g, '');
+      if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+      return digits || '6281234567890';
+    }
+
+    function formatRupiah(num) {
+      return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+    }
+
+    function escapeHtml(text) {
+      return String(text || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function setBannerStatus(text, isCloud) {
+      const banner = document.getElementById('syncBanner');
+      const label = document.getElementById('syncBannerText');
+      if (label) label.textContent = text;
+      if (banner) {
+        banner.className = isCloud
+          ? 'bg-sky-500/15 border-b border-sky-500/30 px-4 py-2 text-center'
+          : 'bg-emerald-500/15 border-b border-emerald-500/30 px-4 py-2 text-center';
+      }
+    }
+
+    function loadLocalFallback() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.products)) {
+            storeState = {
+              adminWaNumber: parsed.adminWaNumber || '081234567890',
+              products: parsed.products,
+              orders: Array.isArray(parsed.orders) ? parsed.orders : []
+            };
+          }
+        }
+      } catch (e) {
+        console.warn('Local storage fallback error:', e);
+      }
+    }
+
+    function saveLocalFallback() {
+      try {
+        localStorage.setItem(LOCAL_STORE_KEY, JSON.stringify(storeState));
+      } catch (e) {}
+    }
+
+    async function initCloudOrLocal() {
+      const rawCfg = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : FIREBASE_MANUAL_CONFIG;
+      if (rawCfg && rawCfg.apiKey) {
+        try {
+          const app = initializeApp(rawCfg);
+          const auth = getAuth(app);
+          db = getFirestore(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+          currentUser = auth.currentUser;
+
+          if (currentUser) {
+            // 1. Dengarkan Pengaturan Toko (Nomor WA Admin)
+            const metaRef = doc(db, 'artifacts', appId, 'public', 'data', 'okta_meta', 'store_info');
+            onSnapshot(metaRef, snap => {
+              if (snap.exists() && snap.data().adminWaNumber) {
+                storeState.adminWaNumber = snap.data().adminWaNumber;
+                saveLocalFallback();
+                renderAll();
+              }
+            }, err => console.warn('Meta listener:', err));
+
+            // 2. Dengarkan Katalog Sepatu Real-Time
+            const prodCol = collection(db, 'artifacts', appId, 'public', 'data', 'okta_products');
+            onSnapshot(prodCol, snap => {
+              if (!snap.empty) {
+                const list = [];
+                snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+                list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+                storeState.products = list;
+                saveLocalFallback();
+                renderAll();
+              } else {
+                renderAll();
+              }
+            }, err => console.warn('Products listener:', err));
+
+            // 3. Dengarkan Pesanan & Invoice Real-Time
+            const ordCol = collection(db, 'artifacts', appId, 'public', 'data', 'okta_orders');
+            onSnapshot(ordCol, snap => {
+              const list = [];
+              snap.forEach(d => list.push({ invoice: d.id, ...d.data() }));
+              list.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+              storeState.orders = list;
+              saveLocalFallback();
+              renderAll();
+            }, err => console.warn('Orders listener:', err));
+
+            setBannerStatus('☁️ OKTA SEPATU SECOND • Katalog & Invoice Live Real-Time Aktif', true);
+            renderAll();
+            return;
+          }
+        } catch (err) {
+          console.warn('Cloud init fallback to local:', err);
+        }
+      }
+
+      loadLocalFallback();
+      setBannerStatus('🌐 OKTA SEPATU SECOND • Katalog Online Siap Pesan', false);
+      renderAll();
+    }
+
+    window.manualRefreshStore = async function () {
+      if (!db) {
+        loadLocalFallback();
+      }
+      renderAll();
+    };
+
+    function renderWaLinks(invoiceText) {
+      const intlPhone = normalizeWaPhone(storeState.adminWaNumber);
+      const dispEl = document.getElementById('headerWaDisp');
+      const hdrLink = document.getElementById('headerWaLink');
+      const invWaBtn = document.getElementById('sendInvoiceWaBtn');
+
+      if (dispEl) dispEl.textContent = storeState.adminWaNumber;
+      const defaultMsg = encodeURIComponent('Halo Admin Okta Sepatu Second, saya ingin tanya stok / pesan sepatu.');
+      if (hdrLink) hdrLink.href = `https://wa.me/${intlPhone}?text=${defaultMsg}`;
+
+      if (invWaBtn) {
+        const msg = invoiceText || activeInvoiceForCopy || 'Halo Admin Okta Sepatu Second, mohon info invoice & konfirmasi pesanan.';
+        invWaBtn.href = `https://wa.me/${intlPhone}?text=${encodeURIComponent(msg)}`;
+      }
+    }
+
+    window.renderCatalog = function () {
+      const q = (document.getElementById('searchShoeInput').value || '').toLowerCase().trim();
+      const sz = document.getElementById('sizeFilterSelect').value;
+
+      const filtered = (storeState.products || []).filter(p => {
+        const matchText = !q || String(p.name).toLowerCase().includes(q) || String(p.condition || '').toLowerCase().includes(q);
+        const matchSize = sz === 'ALL' || String(p.size) === String(sz);
+        return matchText && matchSize;
+      });
+
+      const availableCount = filtered.filter(p => Number(p.stock) > 0).length;
+      document.getElementById('catalogCountText').textContent = `${availableCount} Produk Ready Stok`;
+
+      const grid = document.getElementById('catalogGrid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full rounded-2xl bg-slate-900 border border-slate-800 p-8 text-center text-xs text-slate-400">Sepatu yang dicari tidak ditemukan.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => {
+        const stockNum = Number(p.stock) || 0;
+        const outOfStock = stockNum <= 0;
+        const fallbackImg = `https://placehold.co/600x360/111827/34d399?text=${encodeURIComponent(String(p.name).split(' ').slice(0, 3).join(' '))}`;
+        const imgUrl = (p.image && String(p.image).trim()) ? p.image : fallbackImg;
+        const waAskUrl = `https://wa.me/${normalizeWaPhone(storeState.adminWaNumber)}?text=${encodeURIComponent('Halo Admin Okta Sepatu Second, apakah ' + p.name + ' (Size ' + p.size + ') masih ready?')}`;
+
+        return `
+          <div class="rounded-3xl bg-slate-900 border border-slate-800 overflow-hidden flex flex-col justify-between hover:border-slate-700 transition">
+            <div>
+              <div class="relative">
+                <img src="${imgUrl}" alt="${escapeHtml(p.name)}" onerror="this.src='${fallbackImg}'" class="w-full h-40 object-cover bg-slate-950" />
+                <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-950/85 text-emerald-300 border border-emerald-500/30">${escapeHtml(p.badge || 'SECOND')}</span>
+                <span class="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${outOfStock ? 'bg-rose-500/90 text-white' : 'bg-slate-950/85 text-white'}">
+                  ${outOfStock ? 'HABIS' : 'Stok: ' + stockNum}
+                </span>
+              </div>
+              <div class="p-4 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="text-sm font-extrabold text-white leading-snug">${escapeHtml(p.name)}</h3>
+                  <span class="px-2 py-0.5 rounded-lg bg-slate-800 text-[11px] font-extrabold text-sky-300 shrink-0">Size ${escapeHtml(p.size)}</span>
+                </div>
+                <p class="text-[11px] text-slate-400 leading-relaxed">${escapeHtml(p.condition || 'Kondisi second tercek')}</p>
+              </div>
+            </div>
+            <div class="px-4 pb-4 pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
+              <span class="text-sm font-black text-emerald-400">${formatRupiah(p.price)}</span>
+              <div class="flex items-center gap-1.5">
+                <a href="${waAskUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-extrabold transition" title="Tanya Produk via WhatsApp">
+                  WA
+                </a>
+                <button ${outOfStock ? 'disabled' : ''} onclick="openCheckoutModal('${p.id}')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition ${outOfStock ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-emerald-400 hover:bg-emerald-300 text-slate-950'}">
+                  ${outOfStock ? 'Stok Habis' : 'Beli / Invoice'}
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    };
+
+    window.renderBuyerOrders = function () {
+      const box = document.getElementById('buyerOrdersList');
+      const query = (document.getElementById('searchInvoiceInput').value || '').toLowerCase().trim();
+      const list = (storeState.orders || []).filter(o => {
+        if (!query) return true;
+        return String(o.invoice).toLowerCase().includes(query) || String(o.buyerName).toLowerCase().includes(query);
+      });
+
+      if (list.length === 0) {
+        box.innerHTML = `<p class="text-xs text-slate-500">Belum ada invoice pesanan yang tercatat.</p>`;
+        return;
+      }
+
+      box.innerHTML = list.map(o => {
+        const isRejected = o.status === 'Ditolak / Stok Kosong';
+        const isApproved = o.status !== 'Menunggu ACC' && !isRejected;
+        const badgeCls = isRejected
+          ? 'bg-rose-500/20 text-rose-300'
+          : (isApproved ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300');
+
+        return `
+          <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-black text-white">${escapeHtml(o.invoice)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeCls}">${escapeHtml(o.status)}</span>
+                <span class="text-[11px] text-slate-400">• ${escapeHtml(o.buyerName)}</span>
+              </div>
+              <p class="text-xs text-slate-300 font-semibold">${escapeHtml(o.productName)} (Size ${escapeHtml(o.size)}) — <span class="text-emerald-400 font-extrabold">${formatRupiah(o.price)}</span></p>
+              <p class="text-[11px] text-slate-400">
+                Resi: ${o.trackingNumber ? `<strong class="text-sky-300">${escapeHtml(o.courier)}: ${escapeHtml(o.trackingNumber)}</strong>` : '<span class="italic">Menunggu ACC & input nomor resi oleh admin</span>'}
+              </p>
+            </div>
+            <button onclick="openInvoiceModal('${o.invoice}')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white shrink-0 transition">
+              Lihat Invoice
+            </button>
+          </div>
+        `;
+      }).join('');
+    };
+
+    window.openCheckoutModal = function (productId) {
+      const prod = (storeState.products || []).find(p => p.id === productId);
+      if (!prod || Number(prod.stock) <= 0) return;
+      selectedProductForCheckout = prod;
+      document.getElementById('checkoutErrorMsg').classList.add('hidden');
+      document.getElementById('checkoutProductBox').innerHTML = `
+        <div>
+          <p class="text-xs font-extrabold text-white">${escapeHtml(prod.name)}</p>
+          <p class="text-[11px] text-slate-400">Size ${escapeHtml(prod.size)} • Ready Stok: ${Number(prod.stock)}</p>
+        </div>
+        <span class="text-sm font-black text-emerald-400">${formatRupiah(prod.price)}</span>
+      `;
+      document.getElementById('checkoutModal').classList.remove('hidden');
+      document.getElementById('checkoutModal').classList.add('flex');
+    };
+
+    window.closeCheckoutModal = function () {
+      document.getElementById('checkoutModal').classList.add('hidden');
+      document.getElementById('checkoutModal').classList.remove('flex');
+      selectedProductForCheckout = null;
+    };
+
+    window.submitOrder = async function (e) {
+      e.preventDefault();
+      const errEl = document.getElementById('checkoutErrorMsg');
+      const btn = document.getElementById('submitOrderBtn');
+      if (!selectedProductForCheckout) return;
+
+      const freshProd = (storeState.products || []).find(p => p.id === selectedProductForCheckout.id);
+      if (!freshProd || Number(freshProd.stock) <= 0) {
+        errEl.textContent = 'Maaf, stok sepatu ini baru saja habis.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Menerbitkan Invoice...';
+
+      const name = document.getElementById('buyerNameInput').value.trim();
+      const phone = document.getElementById('buyerPhoneInput').value.trim();
+      const courierPref = document.getElementById('buyerCourierPref').value;
+      const address = document.getElementById('buyerAddressInput').value.trim();
+      const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      const randNum = String(Math.floor(100 + Math.random() * 900));
+      const invCode = `INV-${stamp}-${randNum}`;
+
+      const orderPayload = {
+        invoice: invCode,
+        productId: freshProd.id,
+        productName: freshProd.name,
+        size: freshProd.size,
+        price: Number(freshProd.price) || 0,
+        buyerName: name,
+        buyerPhone: phone,
+        buyerAddress: address,
+        status: 'Menunggu ACC',
+        courier: courierPref,
+        trackingNumber: '',
+        createdAt: new Date().toLocaleString('id-ID'),
+        timestamp: Date.now()
+      };
+
+      try {
+        if (db && currentUser) {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'okta_orders', invCode), orderPayload);
+        }
+        storeState.orders.unshift(orderPayload);
+        saveLocalFallback();
+      } catch (err) {
+        console.error('Gagal menyimpan order:', err);
+      }
+
+      btn.disabled = false;
+      btn.textContent = 'Buat Pesanan & Cetak Invoice →';
+      document.getElementById('buyerNameInput').value = '';
+      document.getElementById('buyerPhoneInput').value = '';
+      document.getElementById('buyerAddressInput').value = '';
+      closeCheckoutModal();
+      renderAll();
+      openInvoiceModal(invCode);
+    };
+
+    window.openInvoiceModal = function (invCode) {
+      const target = invCode ? (storeState.orders || []).find(o => o.invoice === invCode) : (storeState.orders || [])[0];
+      const body = document.getElementById('invBodyContent');
+      document.getElementById('copyFeedback').classList.add('hidden');
+
+      if (!target) {
+        document.getElementById('invCodeTitle').textContent = 'Belum Ada Invoice';
+        body.innerHTML = `<p class="text-slate-600">Pilih salah satu sepatu di katalog lalu tekan <strong>Beli / Invoice</strong> untuk membuat invoice Anda.</p>`;
+        activeInvoiceForCopy = '';
+      } else {
+        document.getElementById('invCodeTitle').textContent = target.invoice;
+        body.innerHTML = `
+          <div class="rounded-2xl bg-slate-100 p-3 space-y-1">
+            <div class="flex justify-between"><span class="text-slate-500">Status Pesanan</span><span class="font-extrabold text-slate-900">${escapeHtml(target.status)}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Waktu Order</span><span class="font-semibold text-slate-700">${escapeHtml(target.createdAt || '-')}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Pembeli</span><span class="font-bold text-slate-900">${escapeHtml(target.buyerName)}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">No. HP / WA</span><span class="font-semibold text-slate-700">${escapeHtml(target.buyerPhone)}</span></div>
+            <div class="pt-1 text-slate-600"><span class="text-slate-500 block text-[11px]">Alamat Kirim:</span>${escapeHtml(target.buyerAddress)}</div>
+          </div>
+          <div class="border-t border-b border-slate-200 py-2.5 flex items-center justify-between">
+            <div>
+              <p class="font-extrabold text-slate-900">${escapeHtml(target.productName)}</p>
+              <p class="text-[11px] text-slate-500">Size ${escapeHtml(target.size)} • Qty 1</p>
+            </div>
+            <span class="font-black text-slate-900">${formatRupiah(target.price)}</span>
+          </div>
+          <div class="rounded-2xl bg-sky-50 border border-sky-200 p-3">
+            <p class="text-[10px] font-black uppercase text-sky-800">Informasi Kurir & Resi Pengiriman</p>
+            <p class="text-xs font-extrabold text-slate-900 mt-0.5">
+              ${target.trackingNumber ? `${escapeHtml(target.courier)} — ${escapeHtml(target.trackingNumber)}` : `Kurir: ${escapeHtml(target.courier || '-')} (Menunggu ACC & input resi admin)`}
+            </p>
+          </div>
+        `;
+        activeInvoiceForCopy = [
+          `INVOICE: ${target.invoice}`,
+          `Toko: Okta Sepatu Second`,
+          `Status: ${target.status}`,
+          `Pembeli: ${target.buyerName} (${target.buyerPhone})`,
+          `Alamat: ${target.buyerAddress}`,
+          `Produk: ${target.productName} [Size ${target.size}] - ${formatRupiah(target.price)}`,
+          `Resi: ${target.trackingNumber ? target.courier + ' ' + target.trackingNumber : 'Menunggu ACC Admin'}`
+        ].join('\n');
+      }
+
+      renderWaLinks(activeInvoiceForCopy);
+      document.getElementById('invoiceModal').classList.remove('hidden');
+      document.getElementById('invoiceModal').classList.add('flex');
+    };
+
+    window.closeInvoiceModal = function () {
+      document.getElementById('invoiceModal').classList.add('hidden');
+      document.getElementById('invoiceModal').classList.remove('flex');
+    };
+
+    window.copyInvoiceText = function () {
+      if (!activeInvoiceForCopy) return;
+      const ta = document.createElement('textarea');
+      ta.value = activeInvoiceForCopy;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        document.getElementById('copyFeedback').classList.remove('hidden');
+      } catch (e) {}
+      document.body.removeChild(ta);
+    };
+
+    function renderAll() {
+      renderWaLinks();
+      renderCatalog();
+      renderBuyerOrders();
+    }
+
+    initCloudOrLocal();
+  </script>
+</body>
+</html>
