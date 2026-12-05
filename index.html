@@ -83,8 +83,8 @@
       </div>
     </section>
 
-    <!-- Grid Katalog Produk Sepatu Second -->
-    <section id="catalogGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></section>
+    <!-- Grid Katalog Produk Sepatu Second (4 Kolom Sejajar Mengikuti Lebar Layar) -->
+    <section id="catalogGrid" class="grid grid-cols-4 gap-2 sm:gap-3.5"></section>
 
     <!-- Daftar Invoice & Lacak Resi Pembeli -->
     <section class="rounded-3xl bg-slate-900/80 border border-slate-800 p-4 space-y-3">
@@ -170,6 +170,45 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL GALERI MULTI-FOTO DETAIL SEPATU ==================== -->
+  <div id="galleryModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between border-b border-slate-800 pb-3 gap-2">
+        <div>
+          <span id="galBadge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">SECOND</span>
+          <h3 id="galTitle" class="text-sm sm:text-base font-extrabold text-white mt-1">Detail Sepatu</h3>
+          <p id="galSubMeta" class="text-[11px] text-slate-400">Size - • Stok -</p>
+        </div>
+        <button onclick="closeGalleryModal()" class="text-slate-400 hover:text-white text-sm font-bold px-2">✕</button>
+      </div>
+
+      <!-- Foto Utama Besar + Navigasi Geser -->
+      <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-800">
+        <img id="galMainImage" src="" alt="Preview Sepatu" class="w-full h-64 sm:h-72 object-contain bg-slate-950" />
+        <button type="button" id="galPrevBtn" onclick="stepGalleryPhoto(-1)" class="absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700 text-white font-black text-base flex items-center justify-center">‹</button>
+        <button type="button" id="galNextBtn" onclick="stepGalleryPhoto(1)" class="absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700 text-white font-black text-base flex items-center justify-center">›</button>
+        <span id="galCounterPill" class="absolute bottom-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700 text-[10px] font-extrabold text-white">1 / 1</span>
+      </div>
+
+      <!-- Strip Thumbnail Sudut Foto -->
+      <div id="galThumbStrip" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
+
+      <!-- Deskripsi Kondisi & Tombol Beli -->
+      <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3 space-y-1">
+        <p class="text-[10px] font-bold uppercase text-slate-400">Catatan Kondisi</p>
+        <p id="galConditionText" class="text-xs text-slate-200 leading-relaxed">-</p>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <span id="galPriceText" class="text-base font-black text-emerald-400">Rp 0</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeGalleryModal()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">Tutup</button>
+          <button type="button" id="galBuyBtn" onclick="buyFromGallery()" class="px-4 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-extrabold">Beli / Invoice →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -205,6 +244,18 @@
     let appId = typeof __app_id !== 'undefined' ? __app_id : 'okta-sepatu-second';
     let selectedProductForCheckout = null;
     let activeInvoiceForCopy = '';
+    let activeGalleryProduct = null;
+    let activeGalleryIndex = 0;
+
+    function getProductImageList(p) {
+      const fallbackImg = `https://placehold.co/600x360/111827/34d399?text=${encodeURIComponent(String(p.name || 'Sepatu').split(' ').slice(0, 3).join(' '))}`;
+      if (Array.isArray(p.images) && p.images.length > 0) {
+        const clean = p.images.filter(u => u && String(u).trim());
+        if (clean.length > 0) return clean;
+      }
+      if (p.image && String(p.image).trim()) return [p.image];
+      return [fallbackImg];
+    }
 
     function normalizeWaPhone(raw) {
       let digits = String(raw || '').replace(/\D/g, '');
@@ -359,49 +410,125 @@
 
       const grid = document.getElementById('catalogGrid');
       if (filtered.length === 0) {
-        grid.innerHTML = `<div class="col-span-full rounded-2xl bg-slate-900 border border-slate-800 p-8 text-center text-xs text-slate-400">Sepatu yang dicari tidak ditemukan.</div>`;
+        grid.innerHTML = `<div class="col-span-4 rounded-2xl bg-slate-900 border border-slate-800 p-8 text-center text-xs text-slate-400">Sepatu yang dicari tidak ditemukan.</div>`;
         return;
       }
 
       grid.innerHTML = filtered.map(p => {
         const stockNum = Number(p.stock) || 0;
         const outOfStock = stockNum <= 0;
-        const fallbackImg = `https://placehold.co/600x360/111827/34d399?text=${encodeURIComponent(String(p.name).split(' ').slice(0, 3).join(' '))}`;
-        const imgUrl = (p.image && String(p.image).trim()) ? p.image : fallbackImg;
+        const fallbackImg = `https://placehold.co/400x400/111827/34d399?text=${encodeURIComponent(String(p.name).split(' ').slice(0, 2).join(' '))}`;
+        const imgList = getProductImageList(p);
+        const imgUrl = imgList[0] || fallbackImg;
+        const photoTotal = imgList.length;
         const waAskUrl = `https://wa.me/${normalizeWaPhone(storeState.adminWaNumber)}?text=${encodeURIComponent('Halo Admin Okta Sepatu Second, apakah ' + p.name + ' (Size ' + p.size + ') masih ready?')}`;
 
         return `
-          <div class="rounded-3xl bg-slate-900 border border-slate-800 overflow-hidden flex flex-col justify-between hover:border-slate-700 transition">
+          <div class="rounded-xl sm:rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden flex flex-col justify-between hover:border-slate-700 transition">
             <div>
-              <div class="relative">
-                <img src="${imgUrl}" alt="${escapeHtml(p.name)}" onerror="this.src='${fallbackImg}'" class="w-full h-40 object-cover bg-slate-950" />
-                <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-950/85 text-emerald-300 border border-emerald-500/30">${escapeHtml(p.badge || 'SECOND')}</span>
-                <span class="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${outOfStock ? 'bg-rose-500/90 text-white' : 'bg-slate-950/85 text-white'}">
-                  ${outOfStock ? 'HABIS' : 'Stok: ' + stockNum}
+              <div class="relative cursor-pointer group aspect-square bg-slate-950" onclick="openGalleryModal('${p.id}')">
+                <img src="${imgUrl}" alt="${escapeHtml(p.name)}" onerror="this.src='${fallbackImg}'" class="w-full h-full object-cover" />
+                <span class="absolute top-1 left-1 sm:top-2 sm:left-2 px-1.5 py-0.5 rounded-md text-[8px] sm:text-[10px] font-extrabold bg-slate-950/85 text-sky-300 border border-sky-500/30">
+                  Sz ${escapeHtml(p.size)}
                 </span>
+                <span class="absolute top-1 right-1 sm:top-2 sm:right-2 px-1.5 py-0.5 rounded-md text-[8px] sm:text-[10px] font-extrabold ${outOfStock ? 'bg-rose-600/90 text-white' : 'bg-slate-950/85 text-emerald-300'}">
+                  ${outOfStock ? 'Habis' : stockNum}
+                </span>
+                ${photoTotal > 1 ? `
+                <span class="absolute bottom-1 right-1 sm:bottom-1.5 sm:right-1.5 px-1 sm:px-1.5 py-0.5 rounded bg-slate-950/85 text-[8px] sm:text-[9px] font-extrabold text-amber-300">
+                  📷${photoTotal}
+                </span>` : ''}
               </div>
-              <div class="p-4 space-y-1.5">
-                <div class="flex items-center justify-between gap-2">
-                  <h3 class="text-sm font-extrabold text-white leading-snug">${escapeHtml(p.name)}</h3>
-                  <span class="px-2 py-0.5 rounded-lg bg-slate-800 text-[11px] font-extrabold text-sky-300 shrink-0">Size ${escapeHtml(p.size)}</span>
-                </div>
-                <p class="text-[11px] text-slate-400 leading-relaxed">${escapeHtml(p.condition || 'Kondisi second tercek')}</p>
+              <div class="p-1.5 sm:p-2.5 space-y-0.5 sm:space-y-1">
+                <h3 onclick="openGalleryModal('${p.id}')" class="text-[10px] sm:text-xs font-extrabold text-white leading-tight line-clamp-2 cursor-pointer hover:text-emerald-300 transition" title="${escapeHtml(p.name)}">
+                  ${escapeHtml(p.name)}
+                </h3>
+                <p class="hidden sm:block text-[10px] text-slate-400 line-clamp-1">${escapeHtml(p.condition || 'Kondisi tercek')}</p>
+                <p class="text-[10px] sm:text-xs font-black text-emerald-400 truncate">${formatRupiah(p.price)}</p>
               </div>
             </div>
-            <div class="px-4 pb-4 pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
-              <span class="text-sm font-black text-emerald-400">${formatRupiah(p.price)}</span>
-              <div class="flex items-center gap-1.5">
-                <a href="${waAskUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-extrabold transition" title="Tanya Produk via WhatsApp">
-                  WA
-                </a>
-                <button ${outOfStock ? 'disabled' : ''} onclick="openCheckoutModal('${p.id}')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition ${outOfStock ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-emerald-400 hover:bg-emerald-300 text-slate-950'}">
-                  ${outOfStock ? 'Stok Habis' : 'Beli / Invoice'}
-                </button>
-              </div>
+            <div class="px-1.5 pb-1.5 pt-1 sm:px-2.5 sm:pb-2.5 border-t border-slate-800/80 grid grid-cols-3 gap-1">
+              <a href="${waAskUrl}" target="_blank" rel="noopener noreferrer" class="col-span-1 py-1 sm:py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 text-[9px] sm:text-[11px] font-extrabold text-center transition" title="Tanya via WhatsApp">
+                WA
+              </a>
+              <button ${outOfStock ? 'disabled' : ''} onclick="openCheckoutModal('${p.id}')" class="col-span-2 py-1 sm:py-1.5 rounded-lg text-[9px] sm:text-[11px] font-extrabold transition truncate ${outOfStock ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-emerald-400 hover:bg-emerald-300 text-slate-950'}">
+                ${outOfStock ? 'Habis' : 'Beli'}
+              </button>
             </div>
           </div>
         `;
       }).join('');
+    };
+
+    window.openGalleryModal = function (productId) {
+      const prod = (storeState.products || []).find(p => p.id === productId);
+      if (!prod) return;
+      activeGalleryProduct = prod;
+      activeGalleryIndex = 0;
+
+      document.getElementById('galBadge').textContent = prod.badge || 'SECOND';
+      document.getElementById('galTitle').textContent = prod.name;
+      document.getElementById('galSubMeta').textContent = `Size ${prod.size} • Stok: ${Number(prod.stock) || 0}`;
+      document.getElementById('galConditionText').textContent = prod.condition || 'Kondisi second tercek';
+      document.getElementById('galPriceText').textContent = formatRupiah(prod.price);
+
+      const buyBtn = document.getElementById('galBuyBtn');
+      const outOfStock = (Number(prod.stock) || 0) <= 0;
+      buyBtn.disabled = outOfStock;
+      buyBtn.textContent = outOfStock ? 'Stok Habis' : 'Beli / Invoice →';
+      buyBtn.className = outOfStock
+        ? 'px-4 py-2.5 rounded-xl bg-slate-800 text-slate-500 text-xs font-extrabold cursor-not-allowed'
+        : 'px-4 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-extrabold';
+
+      renderGalleryView();
+      document.getElementById('galleryModal').classList.remove('hidden');
+      document.getElementById('galleryModal').classList.add('flex');
+    };
+
+    function renderGalleryView() {
+      if (!activeGalleryProduct) return;
+      const imgs = getProductImageList(activeGalleryProduct);
+      if (activeGalleryIndex >= imgs.length) activeGalleryIndex = 0;
+      if (activeGalleryIndex < 0) activeGalleryIndex = imgs.length - 1;
+
+      document.getElementById('galMainImage').src = imgs[activeGalleryIndex];
+      document.getElementById('galCounterPill').textContent = `${activeGalleryIndex + 1} / ${imgs.length}`;
+
+      const hasMulti = imgs.length > 1;
+      document.getElementById('galPrevBtn').classList.toggle('hidden', !hasMulti);
+      document.getElementById('galNextBtn').classList.toggle('hidden', !hasMulti);
+
+      const strip = document.getElementById('galThumbStrip');
+      strip.innerHTML = hasMulti
+        ? imgs.map((src, idx) => `
+            <button type="button" onclick="selectGalleryPhoto(${idx})" class="w-14 h-14 rounded-xl overflow-hidden border-2 shrink-0 ${idx === activeGalleryIndex ? 'border-emerald-400' : 'border-slate-800 opacity-65'}">
+              <img src="${src}" alt="Sudut ${idx + 1}" class="w-full h-full object-cover" />
+            </button>
+          `).join('')
+        : '';
+    }
+
+    window.stepGalleryPhoto = function (delta) {
+      activeGalleryIndex += delta;
+      renderGalleryView();
+    };
+
+    window.selectGalleryPhoto = function (idx) {
+      activeGalleryIndex = idx;
+      renderGalleryView();
+    };
+
+    window.closeGalleryModal = function () {
+      document.getElementById('galleryModal').classList.add('hidden');
+      document.getElementById('galleryModal').classList.remove('flex');
+      activeGalleryProduct = null;
+    };
+
+    window.buyFromGallery = function () {
+      if (!activeGalleryProduct) return;
+      const id = activeGalleryProduct.id;
+      closeGalleryModal();
+      openCheckoutModal(id);
     };
 
     window.renderBuyerOrders = function () {
